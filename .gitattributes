@@ -1,0 +1,9 @@
+# Windows scripts must have CRLF line endings when checked out (cmd.exe / PowerShell)
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+# macOS / Unix scripts must keep LF
+*.command text eol=lf
+*.sh      text eol=lf
+*.js      text eol=lf
+# Release packages are binary
+*.zip   binary
