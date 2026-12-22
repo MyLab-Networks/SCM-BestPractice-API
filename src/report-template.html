@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Best Practice Assessment</title>
+<style>
+  /* Print-first report. Light theme only (it is rendered to PDF). */
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f6f7f9;
+    --track: #e9ebef;
+    --rule: #dfe2e7;
+    --text-primary: #191919;
+    --text-secondary: #5f6368;
+    --series-1: #257de0;          /* pass-rate bars (single series) */
+    --status-good: #0aac23;
+    --status-warning: #fbb315;
+    --status-serious: #f18a59;
+    --status-critical: #dc3c3d;
+    --sev-info: #d9dce1;
+  }
+  @page { size: letter; margin: 14mm 12mm 14mm 12mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--surface-1); }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    font-size: 10pt; line-height: 1.4; color: var(--text-primary);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page { max-width: 1040px; margin: 0 auto; padding: 24px 28px 40px; }
+  @media print { .page { padding: 0; max-width: none; } .screen-only { display: none !important; } }
+
+  header.report { border-bottom: 3px solid var(--text-primary); padding-bottom: 14px; margin-bottom: 18px; }
+  header.report .kicker { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); }
+  header.report h1 { font-size: 22pt; margin: 2px 0 10px; font-weight: 700; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 24px; font-size: 9pt; }
+  .meta div { display: flex; gap: 8px; min-width: 0; }
+  .meta div span { color: var(--text-secondary); flex: 0 0 100px; }
+  .meta div b { font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
+
+  h2 { font-size: 14pt; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 18px 0 6px; break-after: avoid; }
+  h2.newpage { break-before: page; }
+  p.lead { color: var(--text-secondary); margin: 0 0 10px; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 8.5pt; }
+
+  .callout { border-left: 4px solid var(--status-warning); background: #fff8e6; padding: 8px 12px; margin: 10px 0 14px; font-size: 9.5pt; break-inside: avoid; }
+  .callout.info { border-left-color: var(--series-1); background: #eef5fd; }
+
+  /* Headline + stat tiles */
+  .summary { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: stretch; break-inside: avoid; }
+  .hero { background: var(--surface-2); border-radius: 8px; padding: 16px 18px; }
+  .hero .label { font-size: 9pt; color: var(--text-secondary); }
+  .hero .value { font-size: 40pt; font-weight: 700; line-height: 1.05; margin: 4px 0 2px; }
+  .hero .sub { font-size: 9pt; color: var(--text-secondary); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+  .tile .label { font-size: 8.5pt; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .tile .value { font-size: 18pt; font-weight: 700; margin-top: 2px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; }
+  thead { display: table-header-group; }
+  th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 8.5pt; border-bottom: 1px solid var(--text-primary); padding: 5px 6px; vertical-align: bottom; }
+  td { border-bottom: 1px solid var(--rule); padding: 5px 6px; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.excluded td { color: var(--text-secondary); }
+  tr.group td { background: var(--surface-2); font-weight: 600; }
+  .indent-1 { padding-left: 18px; } .indent-2 { padding-left: 34px; } .indent-3 { padding-left: 50px; } .indent-4 { padding-left: 66px; }
+  .desc { color: var(--text-secondary); font-size: 8.5pt; margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip { background: var(--surface-2); border: 1px solid var(--rule); border-radius: 3px; padding: 0 5px; font-size: 8pt; white-space: nowrap; }
+
+  /* Severity label: color + text label (never color alone) */
+  .sev { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 8.5pt; font-weight: 600; }
+  .sev::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--sev-c); flex: none; }
+  .sev.Critical { --sev-c: var(--status-critical); }
+  .sev.High { --sev-c: var(--status-serious); }
+  .sev.Warning { --sev-c: var(--status-warning); }
+  .sev.Informational { --sev-c: var(--sev-info); }
+
+  /* Pass-rate bar: single series, rounded data-end, value as text beside it */
+  .bar { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+  .bar .track { flex: 1; height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .bar .pct { width: 38px; text-align: right; font-variant-numeric: tabular-nums; font-size: 9pt; }
+
+  .filters { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; font-size: 9pt; flex-wrap: wrap; }
+  .filters input[type=search] { padding: 4px 8px; border: 1px solid var(--rule); border-radius: 4px; min-width: 240px; font: inherit; }
+  .filters label { display: inline-flex; align-items: center; gap: 4px; }
+  footer.report { margin-top: 30px; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 8pt; color: var(--text-secondary); }
+
+  /* Screen vs print: the interactive explorer is screen-only; the static findings are print-only (PDF) */
+  .print-only { display: none; }
+  @media print { .print-only { display: block; } }
+  @media screen {
+    .clickable { cursor: pointer; }
+    tr.clickable:hover td, .tile.clickable:hover { background: #eaf2fd; }
+    .tile.clickable { transition: background .1s; }
+    a.xp-link { color: var(--series-1); text-decoration: none; cursor: pointer; }
+    a.xp-link:hover { text-decoration: underline; }
+  }
+  .hint { font-size: 8.5pt; color: var(--text-secondary); margin: -4px 0 8px; }
+
+  /* Check explorer */
+  .xp-controls { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; background: var(--surface-2); border-radius: 8px; padding: 12px 14px; margin: 8px 0 10px; font-size: 9pt; }
+  .xp-controls .lbl { color: var(--text-secondary); font-weight: 600; }
+  .xp-controls .grp { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .xp-controls label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .xp-controls select, .xp-controls input[type=search] { font: inherit; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+  .xp-controls input[type=search] { min-width: 300px; }
+  .xp-controls button { font: inherit; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; cursor: pointer; }
+  .xp-controls button:hover { background: #eaf2fd; }
+  #xp-summary { font-size: 9pt; color: var(--text-secondary); margin: 4px 0; }
+  th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+  th.sortable:hover { color: var(--text-primary); }
+  th.sortable .arr { display: inline-block; width: 10px; margin-left: 3px; color: var(--series-1); }
+  #xp td.caret { width: 18px; color: var(--text-secondary); font-size: 9pt; }
+  #xp tr.xp-row.open td { background: #eaf2fd; border-bottom-color: transparent; }
+  #xp tr.xp-detail > td { background: #f9fbfe; padding: 8px 12px 14px 30px; border-bottom: 1px solid var(--rule); }
+  #xp tr.xp-detail table { margin: 6px 0 0; background: #fff; }
+  #xp tr.xp-detail th { font-size: 8pt; }
+  .res { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 8.5pt; white-space: nowrap; }
+  .res.F { color: #b3261e; } .res.P { color: #006c10; }
+  td.zero { color: #b9bdc4; }
+  .more { margin-top: 6px; }
+</style>
+</head>
+<body class="viz-root">
+<div class="page" id="app"><p>Loading report&hellip;</p></div>
+
+<script id="bpa-data" type="application/json">__BPA_DATA_JSON__</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("bpa-data").textContent);
+  var META = DATA.meta || {}, CHECKS = DATA.checks || {}, HIER = DATA.hierarchy || {};
+  var SEV = ["Critical", "High", "Warning", "Informational"];
+  var SEV_RANK = { Critical: 0, High: 1, Warning: 2, Informational: 3 };
+  var CAT_LABEL = { device: "Device", network: "Network", objects: "Objects", policies: "Policies" };
+  var TYPE_ORDER = { "Firewall": 0, "Shared": 1, "Device Group": 2, "Template Stack": 3, "Template": 4, "Panorama": 5, "Predefined": 9 };
+
+  // Row layout (compact arrays written by the PowerShell / macOS script):
+  // 0 scopeType, 1 scope, 2 category, 3 objectType, 4 objectName, 5 rulebase, 6 disabled, 7 checkId, 8 result(P/F), 9 failedFields, 10 notApplicable(0/1)
+  var ROWS = (DATA.rows || []).map(function (r) {
+    var c = CHECKS[r[7]] || {};
+    return { scopeType: r[0], scope: r[1], category: r[2], objectType: r[3], objectName: r[4], rulebase: r[5],
+             disabled: !!r[6], checkId: String(r[7]), result: r[8] === "P" ? "P" : "F", na: !!r[10], failedFields: r[9] || "",
+             severity: c.severity || "Informational", checkName: c.name || ("Check " + r[7]), description: c.description || "" };
+  });
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+  function pretty(t) { return String(t || "").split("_").map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" ").replace(/\bIp\b/g, "IP").replace(/\bUrl\b/g, "URL").replace(/\bIke\b/g, "IKE").replace(/\bIpsec\b/g, "IPsec").replace(/\bSsl Tls\b/g, "SSL/TLS").replace(/\bLdap\b/g, "LDAP").replace(/\bId\b/g, "ID"); }
+  function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
+  function rate(s) { var d = s.pass + s.fail; return d ? s.pass / d : null; }
+  function pctText(r) { return r == null ? "n/a" : Math.round(r * 100) + "%"; }
+  function scopeKey(t, s) { return t + "||" + s; }
+  function newStats() { return { checks: 0, pass: 0, fail: 0, na: 0, sevFail: { Critical: 0, High: 0, Warning: 0, Informational: 0 }, objects: {} }; }
+  function add(st, r) {
+    st.checks++;
+    if (r.na) st.na++; else if (r.result === "P") st.pass++; else { st.fail++; st.sevFail[r.severity] = (st.sevFail[r.severity] || 0) + 1; }
+    st.objects[r.objectType + "|" + r.objectName + "|" + r.scope] = 1;
+  }
+  function objCount(st) { return Object.keys(st.objects).length; }
+  function barHtml(r, title) {
+    var w = r == null ? 0 : Math.max(0, Math.min(100, r * 100));
+    return '<div class="bar" title="' + esc(title || "") + '"><div class="track"><div class="fill" style="width:' + w.toFixed(1) + '%"></div></div><div class="pct">' + pctText(r) + "</div></div>";
+  }
+  function sevHtml(s) { return '<span class="sev ' + esc(s) + '">' + esc(s) + "</span>"; }
+
+  // ---------- Aggregation ----------
+  var scored = ROWS.filter(function (r) { return r.scopeType !== "Predefined"; });
+  var total = newStats(); scored.forEach(function (r) { add(total, r); });
+
+  var byCat = {};
+  scored.forEach(function (r) { (byCat[r.category] = byCat[r.category] || newStats()); add(byCat[r.category], r); });
+
+  var byScope = {};
+  ROWS.forEach(function (r) {
+    var k = scopeKey(r.scopeType, r.scope);
+    if (!byScope[k]) { byScope[k] = newStats(); byScope[k].type = r.scopeType; byScope[k].name = r.scope; }
+    add(byScope[k], r);
+  });
+  function scopeStats(t, s) { return byScope[scopeKey(t, s)] || null; }
+
+  // Device group tree (Panorama) from information.children_only / device_group
+  var deviceOnly = HIER.device_only || [];
+  var isDevice = {}; deviceOnly.forEach(function (d) { isDevice[d] = 1; });
+  var children = HIER.children_only || {};
+  var dgKnown = {}; Object.keys(HIER.device_group || {}).forEach(function (k) { if (!isDevice[k] && k !== "predefined" && k !== "shared") dgKnown[k] = 1; });
+  ROWS.forEach(function (r) { if (r.scopeType === "Device Group") dgKnown[r.scope] = 1; });
+  var dgOrder = [], seen = {};
+  (function walk(parent, depth) {
+    (children[parent] || []).forEach(function (c) {
+      if (isDevice[c] || !dgKnown[c] || seen[c]) return;
+      seen[c] = 1; dgOrder.push({ name: c, depth: depth }); walk(c, depth + 1);
+    });
+  })("shared", 1);
+  Object.keys(dgKnown).sort().forEach(function (d) { if (!seen[d]) dgOrder.push({ name: d, depth: 1 }); });
+  function dgDevices(dg) { return (children[dg] || []).filter(function (c) { return isDevice[c]; }); }
+
+  // Template stacks
+  var tmap = HIER.template || {};
+  var stacks = {};
+  Object.keys(tmap).forEach(function (k) { if (!isDevice[k]) stacks[k] = (tmap[k] || []).slice(1).filter(function (t, i, a) { return t !== k && a.indexOf(t) === i; }); });
+  ROWS.forEach(function (r) { if (r.scopeType === "Template Stack" && !stacks[r.scope]) stacks[r.scope] = []; });
+  function stackDevices(st) { return deviceOnly.filter(function (d) { return tmap[d] && tmap[d][1] === st; }); }
+
+  // Each managed firewall inherits: its device-group chain (incl. Shared) + its template stack
+  var FW_CHAIN = {}, FW_STACK = {}, FW_SCOPES = {};
+  deviceOnly.forEach(function (d) {
+    var chain = (HIER.device_group && HIER.device_group[d] || []).slice(1).filter(function (x) { return x !== "predefined"; });
+    var stack = tmap[d] && tmap[d][1] || "";
+    var keys = {};
+    chain.forEach(function (x) { keys[x === "shared" ? scopeKey("Shared", "Shared") : scopeKey("Device Group", x)] = 1; });
+    if (stack) keys[scopeKey("Template Stack", stack)] = 1;
+    FW_CHAIN[d] = chain; FW_STACK[d] = stack; FW_SCOPES[d] = keys;
+  });
+
+  // ---------- Render ----------
+  var h = [];
+  var platformLabel = META.platform === "panorama" ? "Panorama" : (META.platform === "ngfw" ? "Next-Generation Firewall" : (META.platform || "Unknown"));
+  h.push('<header class="report"><div class="kicker">Palo Alto Networks &middot; Strata Cloud Manager posture checks</div>');
+  h.push("<h1>Best Practice Assessment</h1><div class=\"meta\">");
+  [["Prepared for", META.customer || "-"], ["Device", META.hostname || "-"], ["Platform", platformLabel],
+   ["PAN-OS version", META.panosVersion || "-"], ["Source file", META.sourceFile || "-"], ["Generated", META.generated || "-"],
+   ["Assessment ID", META.taskId || "-"], ["Results returned", fmt(ROWS.length)], ["Tool version", META.toolVersion || "-"]
+  ].forEach(function (m) { h.push("<div><span>" + esc(m[0]) + "</span><b>" + esc(m[1]) + "</b></div>"); });
+  h.push("</div></header>");
+
+  (META.notes || []).forEach(function (n) { h.push('<div class="callout">' + esc(n) + "</div>"); });
+
+  // Executive summary
+  h.push("<h2>Executive summary</h2>");
+  var tr = rate(total);
+  h.push('<div class="summary"><div class="hero"><div class="label">Overall pass rate</div><div class="value">' + pctText(tr) + "</div>");
+  h.push('<div class="sub">' + fmt(total.pass) + " of " + fmt(total.pass + total.fail) + " applicable checks passed</div>" + barHtml(tr, "Overall pass rate") + "</div>");
+  h.push('<div><div class="tiles">');
+  [["Checks evaluated", total.checks, null, "FP", "show"], ["Passed", total.pass, "var(--status-good)", "P", "hide"], ["Failed", total.fail, "var(--status-critical)", "F", "hide"], ["Not applicable", total.na, "var(--sev-info)", "FP", "only"]].forEach(function (t) {
+    h.push('<div class="tile clickable" data-xp-res="' + t[3] + '" data-xp-na="' + t[4] + '" title="Show these results in the check explorer"><div class="label">' + (t[2] ? '<span class="swatch" style="background:' + t[2] + '"></span>' : "") + esc(t[0]) + '</div><div class="value">' + fmt(t[1]) + "</div></div>");
+  });
+  h.push('</div><div class="tiles" style="margin-top:10px">');
+  SEV.forEach(function (s) { h.push('<div class="tile clickable" data-xp-res="F" data-xp-sev="' + s + '" title="Show these failures in the check explorer"><div class="label">' + sevHtml(s) + '</div><div class="value">' + fmt(total.sevFail[s]) + '</div><div class="small muted">failed checks</div></div>'); });
+  h.push("</div></div></div>");
+  h.push('<p class="small muted" style="margin-top:8px">Pass rate = passed / (passed + failed) for applicable checks. Results marked Not applicable (the check does not apply to the object, or is not part of the active check set) and Palo Alto Networks predefined objects are excluded from scoring.</p>');
+
+  // By category
+  h.push("<h3>Results by category</h3><table><thead><tr><th>Category</th><th class=\"num\">Objects</th><th class=\"num\">Checks</th><th class=\"num\">Failed</th>");
+  SEV.slice(0, 3).forEach(function (s) { h.push('<th class="num">' + esc(s) + "</th>"); });
+  h.push("<th>Pass rate</th></tr></thead><tbody>");
+  ["device", "network", "objects", "policies"].forEach(function (c) {
+    var st = byCat[c]; if (!st) return;
+    h.push('<tr class="clickable" data-xp-cat="' + esc(c) + '" title="Show this category in the check explorer"><td>' + esc(CAT_LABEL[c] || pretty(c)) + '</td><td class="num">' + fmt(objCount(st)) + '</td><td class="num">' + fmt(st.checks) + '</td><td class="num">' + fmt(st.fail) + "</td>");
+    SEV.slice(0, 3).forEach(function (s) { h.push('<td class="num">' + fmt(st.sevFail[s]) + "</td>"); });
+    h.push("<td>" + barHtml(rate(st), (CAT_LABEL[c] || c) + " pass rate") + "</td></tr>");
+  });
+  h.push("</tbody></table>");
+
+  // Scope rollup
+  function scopeRow(label, st, cls, extra) {
+    if (!st) { return "<tr class=\"" + (cls || "") + "\"><td>" + label + (extra || "") + '</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="muted small">no checks evaluated</td></tr>'; }
+    return "<tr class=\"clickable " + (cls || "") + "\" data-xp-scope=\"" + esc(scopeKey(st.type, st.name)) + "\" title=\"Show this scope in the check explorer\"><td>" + label + (extra || "") + '</td><td class="num">' + fmt(objCount(st)) + '</td><td class="num">' + fmt(st.checks) + '</td><td class="num">' + fmt(st.fail) + '</td><td class="num">' + fmt(st.sevFail.Critical) + '</td><td class="num">' + fmt(st.sevFail.High) + '</td><td class="num">' + fmt(st.sevFail.Warning) + "</td><td>" + barHtml(rate(st), st.name + " pass rate") + "</td></tr>";
+  }
+  var scopeHead = '<table><thead><tr><th>Scope</th><th class="num">Objects</th><th class="num">Checks</th><th class="num">Failed</th><th class="num">Critical</th><th class="num">High</th><th class="num">Warning</th><th>Pass rate</th></tr></thead><tbody>';
+  if (META.platform === "panorama") {
+    h.push("<h2>Results by device group and template stack</h2>");
+    h.push('<p class="lead">Panorama results are reported against the device group or template stack where the configuration is defined. Firewalls inherit everything from their device-group chain (including Shared) and their template stack.</p>');
+    h.push("<h3>Device groups</h3>" + scopeHead);
+    h.push(scopeRow("<strong>Shared</strong>", scopeStats("Shared", "Shared"), "", '<div class="desc">Inherited by every device group</div>'));
+    dgOrder.forEach(function (d) {
+      var devs = dgDevices(d.name);
+      h.push(scopeRow('<span class="indent-' + Math.min(d.depth, 4) + '">' + esc(d.name) + "</span>", scopeStats("Device Group", d.name), "",
+        devs.length ? '<div class="desc indent-' + Math.min(d.depth, 4) + '">' + devs.length + " firewall(s): " + esc(devs.join(", ")) + "</div>" : ""));
+    });
+    h.push("</tbody></table>");
+    h.push("<h3>Template stacks</h3>" + scopeHead);
+    var stackNames = Object.keys(stacks).sort();
+    if (!stackNames.length) h.push('<tr><td colspan="8" class="muted">No template stacks found.</td></tr>');
+    stackNames.forEach(function (s) {
+      var devs = stackDevices(s), tpls = stacks[s];
+      h.push(scopeRow("<strong>" + esc(s) + "</strong>", scopeStats("Template Stack", s), "",
+        '<div class="desc">' + (tpls.length ? "Templates: " + esc(tpls.join(" > ")) : "") + (devs.length ? (tpls.length ? " &middot; " : "") + devs.length + " firewall(s): " + esc(devs.join(", ")) : "") + "</div>"));
+    });
+    h.push("</tbody></table>");
+    var other = Object.keys(byScope).map(function (k) { return byScope[k]; }).filter(function (s) { return s.type === "Panorama" || s.type === "Template"; });
+    other.push(scopeStats("Predefined", "Predefined"));
+    other = other.filter(Boolean);
+    if (other.length) {
+      h.push("<h3>Panorama and predefined</h3>" + scopeHead);
+      other.forEach(function (s) {
+        var note = s.type === "Predefined" ? '<div class="desc">Palo Alto Networks default profiles &middot; not scored</div>' : (s.type === "Panorama" ? '<div class="desc">Panorama&rsquo;s own management settings</div>' : "");
+        h.push(scopeRow(esc(s.name), s, s.type === "Predefined" ? "excluded" : "", note));
+      });
+      h.push("</tbody></table>");
+    }
+
+    // Managed firewalls (effective view)
+    if (deviceOnly.length) {
+      h.push("<h3>Managed firewalls &mdash; inherited posture</h3>");
+      h.push('<p class="lead small">Combines the results of each firewall&rsquo;s device-group chain (including Shared) and its template stack. A firewall&rsquo;s locally configured settings are not included; assess its own configuration export for those.</p>');
+      h.push('<table><thead><tr><th>Serial</th><th>Device group chain</th><th>Template stack</th><th class="num">Checks</th><th class="num">Failed</th><th class="num">Critical</th><th class="num">High</th><th>Pass rate</th></tr></thead><tbody>');
+      deviceOnly.forEach(function (d) {
+        var chain = FW_CHAIN[d], stack = FW_STACK[d], keys = FW_SCOPES[d];
+        var st = newStats();
+        ROWS.forEach(function (r) { if (keys[scopeKey(r.scopeType, r.scope)]) add(st, r); });
+        h.push('<tr class="clickable" data-xp-scope="fw:' + esc(d) + '" title="Show this firewall\'s inherited results in the check explorer"><td>' + esc(d) + "</td><td>" + esc(chain.map(function (x) { return x === "shared" ? "Shared" : x; }).join(" > ")) + "</td><td>" + esc(stack || "-") + '</td><td class="num">' + fmt(st.checks) + '</td><td class="num">' + fmt(st.fail) + '</td><td class="num">' + fmt(st.sevFail.Critical) + '</td><td class="num">' + fmt(st.sevFail.High) + "</td><td>" + barHtml(rate(st), d + " inherited pass rate") + "</td></tr>");
+      });
+      h.push("</tbody></table>");
+    }
+  } else {
+    h.push("<h3>Results by scope</h3>" + scopeHead);
+    Object.keys(byScope).map(function (k) { return byScope[k]; })
+      .sort(function (a, b) { return (TYPE_ORDER[a.type] || 5) - (TYPE_ORDER[b.type] || 5) || a.name.localeCompare(b.name); })
+      .forEach(function (s) { h.push(scopeRow(esc(s.name) + (s.type === "Predefined" ? '<div class="desc">Palo Alto Networks default profiles &middot; not scored</div>' : ""), s, s.type === "Predefined" ? "excluded" : "")); });
+    h.push("</tbody></table>");
+  }
+
+  // Top findings, grouped by check
+  function groupFailures(rows) {
+    var g = {};
+    rows.forEach(function (r) {
+      if (r.result !== "F" || r.na) return;
+      var x = g[r.checkId] || (g[r.checkId] = { id: r.checkId, name: r.checkName, severity: r.severity, description: r.description, objects: [], scopes: {}, categories: {} });
+      x.objects.push(r); x.scopes[r.scope] = 1; x.categories[r.category] = 1;
+    });
+    return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || (b.objects.length - a.objects.length) || a.name.localeCompare(b.name); });
+  }
+  // ---- Interactive check explorer (screen only; the PDF uses the static sections below) ----
+  h.push('<section class="screen-only" id="explorer">');
+  h.push('<h2>Check explorer</h2>');
+  h.push('<p class="lead">Every check result in this assessment. Results are Passed or Failed; results that do not apply to an object are flagged Not applicable and hidden by default. Click a check to list the objects it was evaluated against. Click any summary tile, category, scope or firewall above to jump here with that filter applied.</p>');
+  h.push('<div class="xp-controls">');
+  h.push('<span class="lbl">Result</span><div class="grp">' +
+    '<label><input type="checkbox" class="xp-res" value="F"> <span class="res F">&#10007; Failed</span></label>' +
+    '<label><input type="checkbox" class="xp-res" value="P"> <span class="res P">&#10003; Passed</span></label></div>');
+  h.push('<span class="lbl">Not applicable</span><div class="grp">' +
+    '<label><input type="radio" name="xp-na" class="xp-na" value="hide"> Hide</label>' +
+    '<label><input type="radio" name="xp-na" class="xp-na" value="show"> Show</label>' +
+    '<label><input type="radio" name="xp-na" class="xp-na" value="only"> Only not applicable</label></div>');
+  h.push('<span class="lbl">Severity</span><div class="grp">' + SEV.map(function (s) { return '<label><input type="checkbox" class="xp-sev" value="' + s + '"> ' + sevHtml(s) + "</label>"; }).join("") + "</div>");
+  var scopeOpts = '<option value="">All scopes</option>';
+  var grouped = {};
+  Object.keys(byScope).forEach(function (k) { var s = byScope[k]; (grouped[s.type] = grouped[s.type] || []).push(s); });
+  Object.keys(grouped).sort(function (a, b) { return (TYPE_ORDER[a] == null ? 5 : TYPE_ORDER[a]) - (TYPE_ORDER[b] == null ? 5 : TYPE_ORDER[b]); }).forEach(function (t) {
+    scopeOpts += '<optgroup label="' + esc(t) + '">' + grouped[t].sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + esc(scopeKey(s.type, s.name)) + '">' + esc(s.name) + "</option>"; }).join("") + "</optgroup>";
+  });
+  if (deviceOnly.length) scopeOpts += '<optgroup label="Managed firewall (inherited)">' + deviceOnly.map(function (d) { return '<option value="fw:' + esc(d) + '">' + esc(d) + (FW_STACK[d] ? " (" + esc(FW_STACK[d]) + ")" : "") + "</option>"; }).join("") + "</optgroup>";
+  h.push('<span class="lbl">Where</span><div class="grp"><select id="xp-scope">' + scopeOpts + '</select><select id="xp-cat"><option value="">All categories</option>' +
+    ["device", "network", "objects", "policies"].filter(function (c) { return byCat[c] || ROWS.some(function (r) { return r.category === c; }); }).map(function (c) { return '<option value="' + c + '">' + esc(CAT_LABEL[c]) + "</option>"; }).join("") +
+    '</select><label><input type="checkbox" id="xp-pre"> Include predefined profiles</label></div>');
+  h.push('<span class="lbl">Search</span><div class="grp"><input type="search" id="xp-q" placeholder="Check name or ID, object, scope, field&hellip;">' +
+    '<button type="button" id="xp-expand">Expand all</button><button type="button" id="xp-collapse">Collapse all</button><button type="button" id="xp-reset">Reset filters</button></div>');
+  h.push('<span class="lbl">Export</span><div class="grp"><button type="button" id="xp-export-rows" title="One row per object and check, in the current filter and sort order">Export results (CSV)</button><button type="button" id="xp-export-checks" title="One row per check with its counts, in the current filter and sort order">Export check summary (CSV)</button><span class="small muted">Exports exactly what the explorer is showing: current filters, search and sort order.</span></div>');
+  h.push("</div>");
+  h.push('<div id="xp-summary"></div>');
+  h.push('<table id="xp"><thead id="xp-head"></thead><tbody id="xp-body"></tbody></table>');
+  h.push("</section>");
+
+  // ---- Static findings for the PDF ----
+  h.push('<div class="print-only">');
+  var findings = groupFailures(scored);
+  h.push('<h2 class="newpage">Findings</h2>');
+  h.push('<p class="lead">Each failed best-practice check, grouped across all affected objects and ordered by severity, then by how many objects fail it. The CSV export and the interactive HTML report list every individual result.</p>');
+  h.push('<table id="findings"><thead><tr><th style="width:92px">Severity</th><th>Check</th><th class="num">Objects</th><th style="width:28%">Where</th></tr></thead><tbody>');
+  if (!findings.length) h.push('<tr><td colspan="4" class="muted">No failed checks.</td></tr>');
+  findings.forEach(function (f) {
+    var sc = Object.keys(f.scopes);
+    h.push('<tr><td>' + sevHtml(f.severity) + "</td><td><strong>" + esc(f.name) + "</strong>" + (f.description ? '<div class="desc">' + esc(f.description) + "</div>" : "") +
+      '<div class="desc">Check ' + esc(f.id) + " &middot; " + esc(Object.keys(f.categories).map(function (c) { return CAT_LABEL[c] || pretty(c); }).join(", ")) + '</div></td><td class="num">' + fmt(f.objects.length) +
+      '</td><td><div class="chips">' + sc.slice(0, 6).map(function (s) { return '<span class="chip">' + esc(s) + "</span>"; }).join("") + (sc.length > 6 ? '<span class="chip">+' + (sc.length - 6) + " more</span>" : "") + "</div></td></tr>");
+  });
+  h.push("</tbody></table>");
+
+  // Detail by scope
+  h.push('<h2 class="newpage">Failed checks by scope</h2>');
+  h.push('<p class="lead">For each scope, the failed checks and the objects that fail them (up to 12 names per check; see the CSV for the complete list).</p>');
+  var scopeList = Object.keys(byScope).map(function (k) { return byScope[k]; }).filter(function (s) { return s.fail > 0; });
+  var dgRank = {}; dgOrder.forEach(function (d, i) { dgRank[d.name] = i; });
+  scopeList.sort(function (a, b) {
+    return (TYPE_ORDER[a.type] == null ? 5 : TYPE_ORDER[a.type]) - (TYPE_ORDER[b.type] == null ? 5 : TYPE_ORDER[b.type]) ||
+      ((dgRank[a.name] == null ? 1e9 : dgRank[a.name]) - (dgRank[b.name] == null ? 1e9 : dgRank[b.name])) || a.name.localeCompare(b.name);
+  });
+  if (!scopeList.length) h.push('<p class="muted">No failed checks.</p>');
+  scopeList.forEach(function (s) {
+    var rows = ROWS.filter(function (r) { return r.scopeType === s.type && r.scope === s.name; });
+    var groups = groupFailures(rows);
+    h.push("<h3>" + esc(s.type) + ": " + esc(s.name) + ' <span class="muted small">&middot; ' + fmt(s.fail) + " failed of " + fmt(s.checks) + (s.type === "Predefined" ? " &middot; not scored" : "") + "</span></h3>");
+    h.push('<table><thead><tr><th style="width:92px">Severity</th><th style="width:38%">Check</th><th class="num">Objects</th><th>Failing objects</th></tr></thead><tbody>');
+    groups.forEach(function (g) {
+      var names = [], seenN = {};
+      g.objects.forEach(function (o) {
+        var n = o.objectName + (o.disabled ? " (disabled)" : "");
+        if (!seenN[n]) { seenN[n] = 1; names.push({ n: n, f: o.failedFields }); }
+      });
+      var shown = names.slice(0, 12).map(function (x) { return '<span class="chip" title="' + esc(x.f ? "Failed fields: " + x.f : "") + '">' + esc(x.n) + "</span>"; }).join("");
+      h.push("<tr><td>" + sevHtml(g.severity) + "</td><td>" + esc(g.name) + '<div class="desc">' + esc(pretty(g.objects[0].objectType)) + (g.objects[0].failedFields ? " &middot; field(s): " + esc(g.objects[0].failedFields) : "") + '</div></td><td class="num">' + fmt(names.length) +
+        '</td><td><div class="chips">' + shown + (names.length > 12 ? '<span class="chip">+' + (names.length - 12) + " more</span>" : "") + "</div></td></tr>");
+    });
+    h.push("</tbody></table>");
+  });
+  h.push("</div>"); // end print-only
+
+  // Methodology
+  h.push("<h2>About this assessment</h2>");
+  h.push('<p class="small">This report was produced by uploading the configuration export to the Strata Cloud Manager posture checks API, which evaluates it against Palo Alto Networks best-practice checks. ' +
+    "Results reflect the configuration file supplied at the time of the assessment, not live device state or traffic. " +
+    "Results marked <strong>Not applicable</strong> are checks the assessment service flagged as excluded for that object (they still show the Pass or Fail outcome) &mdash; for example a check that only applies to Allow rules evaluated against a Deny rule, the built-in intrazone/interzone default rules, or checks that are not part of the currently active check set (such as checks for optional Advanced subscriptions). They are listed but not scored. " +
+    "<strong>Predefined</strong> results relate to read-only default profiles supplied by Palo Alto Networks; they are shown for reference and not scored." +
+    (META.platform === "panorama" ? " For Panorama, results are attributed to the device group or template stack where the configuration is defined." : "") + "</p>");
+  h.push('<footer class="report">Generated ' + esc(META.generated || "") + " &middot; " + esc(META.sourceFile || "") + " &middot; BPA Report Tool " + esc(META.toolVersion || "") + "</footer>");
+
+  document.getElementById("app").innerHTML = h.join("");
+
+  // ---------- Check explorer behaviour ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var RES_LABEL = { F: '<span class="res F">&#10007; Failed</span>', P: '<span class="res P">&#10003; Passed</span>' };
+  var NA_TAG = ' <span class="chip" title="The assessment service flagged this check as not applicable to this object; it is not scored">Not applicable</span>';
+  var RES_ORDER = { F: 0, P: 1 };
+  var OBJ_LIMIT = 250;
+  ROWS.forEach(function (r) { r.hay = (r.checkName + " " + r.checkId + " " + r.objectName + " " + r.scope + " " + r.objectType + " " + r.failedFields).toLowerCase(); });
+
+  function defaultState() { return { res: { F: true, P: false }, na: "hide", sev: { Critical: true, High: true, Warning: true, Informational: true }, scope: "", cat: "", pre: false, q: "" }; }
+  var XP = defaultState(), OPEN = {}, SHOWALL = {};
+
+  function syncControls() {
+    all(".xp-res").forEach(function (c) { c.checked = !!XP.res[c.value]; });
+    all(".xp-na").forEach(function (c) { c.checked = c.value === XP.na; });
+    all(".xp-sev").forEach(function (c) { c.checked = !!XP.sev[c.value]; });
+    $("xp-scope").value = XP.scope; $("xp-cat").value = XP.cat; $("xp-pre").checked = XP.pre; $("xp-q").value = XP.q;
+  }
+  function readControls() {
+    all(".xp-res").forEach(function (c) { XP.res[c.value] = c.checked; });
+    all(".xp-na").forEach(function (c) { if (c.checked) XP.na = c.value; });
+    all(".xp-sev").forEach(function (c) { XP.sev[c.value] = c.checked; });
+    XP.scope = $("xp-scope").value; XP.cat = $("xp-cat").value; XP.pre = $("xp-pre").checked; XP.q = $("xp-q").value.trim().toLowerCase();
+  }
+  function filtered() {
+    var fwKeys = XP.scope.indexOf("fw:") === 0 ? FW_SCOPES[XP.scope.slice(3)] || {} : null;
+    var preKey = scopeKey("Predefined", "Predefined");
+    return ROWS.filter(function (r) {
+      if (!XP.res[r.result] || !XP.sev[r.severity]) return false;
+      if (XP.na === "hide" ? r.na : (XP.na === "only" && !r.na)) return false;
+      var k = scopeKey(r.scopeType, r.scope);
+      if (fwKeys) { if (!fwKeys[k]) return false; }
+      else if (XP.scope) { if (k !== XP.scope) return false; }
+      else if (r.scopeType === "Predefined" && !XP.pre) return false;
+      if (XP.cat && r.category !== XP.cat) return false;
+      if (XP.q && r.hay.indexOf(XP.q) < 0) return false;
+      return true;
+    });
+  }
+  // ---- Sorting (check table and object lists); click a header to sort, click again to reverse ----
+  var SORT = { key: "severity", dir: 1 }, OSORT = { key: "result", dir: 1 };
+  function cmpStr(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }); }
+  function groupSortVal(g, k) {
+    if (k === "severity") return SEV_RANK[g.severity];
+    if (k === "check") return g.name;
+    if (k === "id") return Number(g.id) || 0;
+    if (k === "F" || k === "P" || k === "NA") return g[k];
+    if (k === "where") return Object.keys(g.scopes).length;
+    return 0;
+  }
+  function sortGroups(groups) {
+    var k = SORT.key, d = SORT.dir;
+    groups.sort(function (a, b) {
+      var va = groupSortVal(a, k), vb = groupSortVal(b, k);
+      var c = (typeof va === "number" ? va - vb : cmpStr(va, vb)) * d;
+      return c || (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || (b.F - a.F) || (b.rows.length - a.rows.length) || cmpStr(a.name, b.name);
+    });
+    return groups;
+  }
+  function objDetails(o) { var d = []; if (o.rulebase) d.push(o.rulebase + "-rulebase"); if (o.disabled) d.push("disabled"); if (o.failedFields) d.push("failed field(s): " + o.failedFields); return d.join(" | "); }
+  function objSortVal(o, k) {
+    if (k === "result") return (o.na ? 2 : 0) + RES_ORDER[o.result];
+    if (k === "object") return o.objectName;
+    if (k === "type") return pretty(o.objectType);
+    if (k === "scope") return o.scope;
+    if (k === "details") return objDetails(o);
+    return "";
+  }
+  function sortObjects(objs) {
+    var k = OSORT.key, d = OSORT.dir;
+    return objs.sort(function (a, b) {
+      var va = objSortVal(a, k), vb = objSortVal(b, k);
+      var c = (typeof va === "number" ? va - vb : cmpStr(va, vb)) * d;
+      return c || ((a.na ? 1 : 0) - (b.na ? 1 : 0)) || (RES_ORDER[a.result] - RES_ORDER[b.result]) || cmpStr(a.scope, b.scope) || cmpStr(a.objectName, b.objectName);
+    });
+  }
+  function arrow(state, k) { return '<span class="arr">' + (state.key === k ? (state.dir > 0 ? "&#9650;" : "&#9660;") : "") + "</span>"; }
+  function headHtml() {
+    var cols = [["", "", ""], ["severity", "Severity", 'style="width:92px"'], ["check", "Check", ""], ["F", "Failed", 'class="num"'], ["P", "Passed", 'class="num"'], ["NA", "Not applicable", 'class="num"'], ["where", "Where", 'style="width:24%"']];
+    return "<tr>" + cols.map(function (c) {
+      if (!c[0]) return "<th></th>";
+      var attrs = c[2].replace('class="num"', 'class="num sortable"');
+      if (attrs.indexOf("class=") < 0) attrs += ' class="sortable"';
+      return "<th " + attrs + ' data-sort="' + c[0] + '" title="Sort by ' + c[1] + '">' + c[1] + arrow(SORT, c[0]) + "</th>";
+    }).join("") + "</tr>";
+  }
+
+  function detailHtml(g) {
+    var objs = sortObjects(g.rows.slice());
+    var lim = SHOWALL[g.id] ? objs.length : Math.min(objs.length, OBJ_LIMIT);
+    var s = (g.description ? '<div class="desc" style="font-size:9pt;margin-bottom:4px">' + esc(g.description) + "</div>" : "");
+    s += "<table><thead><tr>" + [["result", "Result", 'style="width:190px"'], ["object", "Object", ""], ["type", "Type", ""], ["scope", "Scope", ""], ["details", "Details", ""]].map(function (c) {
+      return "<th " + c[2] + ' class="sortable" data-osort="' + c[0] + '" title="Sort objects by ' + c[1] + '">' + c[1] + arrow(OSORT, c[0]) + "</th>";
+    }).join("") + "</tr></thead><tbody>";
+    for (var i = 0; i < lim; i++) {
+      var o = objs[i], det = [];
+      if (o.rulebase) det.push(esc(o.rulebase) + "-rulebase");
+      if (o.disabled) det.push("disabled");
+      if (o.failedFields) det.push("failed field(s): " + esc(o.failedFields));
+      s += "<tr><td>" + RES_LABEL[o.result] + (o.na ? NA_TAG : "") + "</td><td>" + esc(o.objectName) + '</td><td class="muted" style="white-space:nowrap">' + esc(pretty(o.objectType)) + "</td><td>" + esc(o.scope) + (o.scopeType !== o.scope ? ' <span class="muted small">(' + esc(o.scopeType) + ")</span>" : "") + '</td><td class="small">' + det.join(" &middot; ") + "</td></tr>";
+    }
+    s += "</tbody></table>";
+    if (lim < objs.length) s += '<div class="more"><a class="xp-link" data-more="' + esc(g.id) + '">Show all ' + fmt(objs.length) + " objects</a></div>";
+    return s;
+  }
+  var lastGroups = [];
+  function render() {
+    var rows = filtered(), map = {}, groups = [];
+    rows.forEach(function (r) {
+      var g = map[r.checkId];
+      if (!g) { g = map[r.checkId] = { id: r.checkId, name: r.checkName, severity: r.severity, description: r.description, rows: [], F: 0, P: 0, NA: 0, scopes: {} }; groups.push(g); }
+      g.rows.push(r); g[r.result]++; if (r.na) g.NA++; g.scopes[r.scope] = 1;
+    });
+    sortGroups(groups);
+    lastGroups = groups;
+    $("xp-head").innerHTML = headHtml();
+    var objs = {}; rows.forEach(function (r) { objs[r.scopeType + "|" + r.scope + "|" + r.objectType + "|" + r.objectName] = 1; });
+    $("xp-summary").innerHTML = fmt(groups.length) + " check(s) &middot; " + fmt(rows.length) + " result(s) &middot; " + fmt(Object.keys(objs).length) + " object(s)" + (groups.length ? " &middot; click a check to see its objects" : "");
+    var out = [];
+    if (!groups.length) out.push('<tr><td colspan="7" class="muted">No results match these filters.</td></tr>');
+    groups.forEach(function (g) {
+      var open = !!OPEN[g.id], sc = Object.keys(g.scopes);
+      out.push('<tr class="xp-row clickable' + (open ? " open" : "") + '" data-id="' + esc(g.id) + '"><td class="caret">' + (open ? "&#9662;" : "&#9656;") + "</td><td>" + sevHtml(g.severity) + "</td><td><strong>" + esc(g.name) + '</strong><div class="desc">Check ' + esc(g.id) + "</div></td>" +
+        ["F", "P", "NA"].map(function (k) { return '<td class="num' + (g[k] ? "" : " zero") + '">' + fmt(g[k]) + "</td>"; }).join("") +
+        '<td><div class="chips">' + sc.slice(0, 4).map(function (s) { return '<span class="chip">' + esc(s) + "</span>"; }).join("") + (sc.length > 4 ? '<span class="chip">+' + (sc.length - 4) + " more</span>" : "") + "</div></td></tr>");
+      if (open) out.push('<tr class="xp-detail"><td colspan="7">' + detailHtml(g) + "</td></tr>");
+    });
+    $("xp-body").innerHTML = out.join("");
+  }
+  function update() { readControls(); render(); }
+
+  all(".xp-res, .xp-sev, .xp-na").forEach(function (c) { c.addEventListener("change", update); });
+  $("xp-scope").addEventListener("change", update); $("xp-cat").addEventListener("change", update); $("xp-pre").addEventListener("change", update);
+  var qTimer; $("xp-q").addEventListener("input", function () { clearTimeout(qTimer); qTimer = setTimeout(update, 150); });
+  $("xp-expand").addEventListener("click", function () { lastGroups.forEach(function (g) { OPEN[g.id] = 1; }); render(); });
+  $("xp-collapse").addEventListener("click", function () { OPEN = {}; render(); });
+  $("xp-reset").addEventListener("click", function () { XP = defaultState(); OPEN = {}; SHOWALL = {}; SORT = { key: "severity", dir: 1 }; OSORT = { key: "result", dir: 1 }; syncControls(); render(); });
+  function toggleSort(state, key, numericDefaultDesc) {
+    if (state.key === key) state.dir = -state.dir; else { state.key = key; state.dir = numericDefaultDesc ? -1 : 1; }
+  }
+  $("xp-head").addEventListener("click", function (e) {
+    var th = e.target.closest("th[data-sort]"); if (!th) return;
+    var k = th.getAttribute("data-sort");
+    toggleSort(SORT, k, k === "F" || k === "P" || k === "NA" || k === "where"); render();
+  });
+
+  // ---- CSV export of the current view (filters + search + sort), generated in the browser ----
+  function csvCell(v) { v = v == null ? "" : String(v); return '"' + v.replace(/"/g, '""') + '"'; }
+  function downloadCsv(name, lines) {
+    var blob = new Blob(["\uFEFF" + lines.map(function (l) { return l.map(csvCell).join(","); }).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function exportName(kind) {
+    var base = String(META.hostname || (META.sourceFile || "config").replace(/\.xml$/i, "")).replace(/[^A-Za-z0-9._-]+/g, "_");
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return base + "_BPA_" + kind + "_" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + ".csv";
+  }
+  function filterNote() {
+    var f = [];
+    f.push("Results: " + ["F", "P"].filter(function (k) { return XP.res[k]; }).map(function (k) { return k === "F" ? "Failed" : "Passed"; }).join("+"));
+    f.push("Not applicable: " + XP.na);
+    var sev = SEV.filter(function (s) { return XP.sev[s]; }); if (sev.length < SEV.length) f.push("Severity: " + sev.join("+"));
+    if (XP.scope) { var opt = $("xp-scope").options[$("xp-scope").selectedIndex]; f.push("Scope: " + (opt ? opt.text : XP.scope)); }
+    if (XP.cat) f.push("Category: " + (CAT_LABEL[XP.cat] || XP.cat));
+    if (XP.pre) f.push("Including predefined");
+    if (XP.q) f.push("Search: " + XP.q);
+    return f.join("; ");
+  }
+  $("xp-export-rows").addEventListener("click", function () {
+    var lines = [["Source File", "Scope Type", "Scope", "Category", "Object Type", "Object Name", "Rule Position", "Rule Disabled", "Check ID", "Check Name", "Severity", "Result", "Not Applicable", "Failed Fields", "Description", "Defined By"]];
+    lastGroups.forEach(function (g) {
+      sortObjects(g.rows.slice()).forEach(function (r) {
+        var c = CHECKS[r.checkId] || {};
+        lines.push([META.sourceFile || "", r.scopeType, r.scope, r.category, pretty(r.objectType), r.objectName, r.rulebase, r.disabled ? "Yes" : "", r.checkId, r.checkName, r.severity,
+                    r.result === "P" ? "Pass" : "Fail", r.na ? "Yes" : "No", r.failedFields, r.description, c.definedBy || ""]);
+      });
+    });
+    if (lines.length === 1) { alert("Nothing to export: no results match the current filters."); return; }
+    downloadCsv(exportName("results"), lines);
+  });
+  $("xp-export-checks").addEventListener("click", function () {
+    var lines = [["Check ID", "Check Name", "Severity", "Failed", "Passed", "Not Applicable", "Objects", "Scopes", "Description", "View"]];
+    var note = filterNote();
+    lastGroups.forEach(function (g) {
+      var objs = {}; g.rows.forEach(function (r) { objs[r.scopeType + "|" + r.scope + "|" + r.objectType + "|" + r.objectName] = 1; });
+      lines.push([g.id, g.name, g.severity, g.F, g.P, g.NA, Object.keys(objs).length, Object.keys(g.scopes).join("; "), g.description, note]);
+    });
+    if (lines.length === 1) { alert("Nothing to export: no results match the current filters."); return; }
+    downloadCsv(exportName("checks"), lines);
+  });
+
+  $("xp-body").addEventListener("click", function (e) {
+    var oth = e.target.closest("th[data-osort]");
+    if (oth) { toggleSort(OSORT, oth.getAttribute("data-osort"), false); render(); return; }
+    var more = e.target.closest("[data-more]");
+    if (more) { SHOWALL[more.getAttribute("data-more")] = 1; render(); return; }
+    if (e.target.closest(".xp-detail")) return;
+    var row = e.target.closest("tr.xp-row");
+    if (row) { var id = row.getAttribute("data-id"); if (OPEN[id]) delete OPEN[id]; else OPEN[id] = 1; render(); }
+  });
+
+  // Links from the summary, category, scope and firewall rows into the explorer
+  document.getElementById("app").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-xp-res],[data-xp-cat],[data-xp-scope]");
+    if (!el || el.closest("#explorer")) return;
+    XP = defaultState(); OPEN = {}; SHOWALL = {};
+    var res = el.getAttribute("data-xp-res"), sev = el.getAttribute("data-xp-sev"), cat = el.getAttribute("data-xp-cat"), sc = el.getAttribute("data-xp-scope");
+    var na = el.getAttribute("data-xp-na");
+    if (res) { XP.res = { F: res.indexOf("F") >= 0, P: res.indexOf("P") >= 0 }; }
+    else { XP.res = { F: true, P: true }; }
+    if (na) XP.na = na;
+    if (sev) { SEV.forEach(function (s) { XP.sev[s] = s === sev; }); }
+    if (cat) XP.cat = cat;
+    if (sc) { XP.scope = sc; if (sc === scopeKey("Predefined", "Predefined")) XP.pre = true; }
+    syncControls(); render();
+    $("explorer").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  syncControls(); render();
+})();
+</script>
+</body>
+</html>

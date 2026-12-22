@@ -1,0 +1,30 @@
+# --- Never commit: credentials ---
+.secrets/
+.secrets*
+*.env
+BPA-Service-Account.txt
+
+# --- Never commit: customer / lab configurations and assessment output ---
+# (configuration exports contain password hashes, IP addresses and topology)
+test-configs/
+BPA Reports/
+*_BPA_*.json
+*_BPA_*.csv
+*_BPA_*.html
+*_BPA_*.pdf
+running-config*.xml
+*.xml
+
+# --- Local development scratch (probe output, screenshots, IAM dumps) ---
+dev/
+
+# --- Build output: only the release zips are committed ---
+dist/*
+!dist/*.zip
+
+# --- OS / editor noise ---
+.DS_Store
+Icon?
+*.swp
+.vscode/
+.idea/

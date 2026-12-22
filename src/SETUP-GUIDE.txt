@@ -1,0 +1,147 @@
+BPA REPORT TOOL - ONE-TIME SETUP GUIDE
+======================================
+
+The BPA Report Tool signs in to your Strata Cloud Manager tenant with a
+"service account" (a login for scripts). This guide creates one that can ONLY
+run Best Practice Assessments - it cannot read or change any configuration.
+
+You do this once. It takes about 10 minutes.
+
+What you need:
+  - A Strata Cloud Manager login with the Superuser or IAM Administrator role
+  - This folder (extracted from the zip)
+
+
+-----------------------------------------------------------------------
+PART 1 - CREATE A SERVICE ACCOUNT  (in your web browser, about 5 minutes)
+-----------------------------------------------------------------------
+
+1. Sign in to Strata Cloud Manager:
+       https://stratacloudmanager.paloaltonetworks.com
+
+2. Open Identity & Access:
+       Settings  >  Identity & Access
+   (Some tenants show this as Common Services > Identity & Access.)
+
+3. If you manage more than one tenant, select the tenant that will run the
+   assessments.
+
+4. Click  Add  (or Add Identity).
+
+5. Fill in the form:
+       Identity Type ........ Service Account
+       Service Account Name . bpa-report-tool
+       Contact .............. your email address (optional)
+       Description .......... BPA Report Tool (optional)
+   Click  Next.
+
+6. The Client Credentials screen appears. Click  Download CSV File
+   (or copy the Client ID and Client Secret somewhere safe).
+
+   IMPORTANT: the Client Secret is shown only once.
+
+7. Click  Next  to assign a role:
+       Apps & Services ...... All Apps & Services
+       Role ................. IAM Administrator
+   Save / Submit.
+
+   This admin role is temporary - the setup script in Part 2 replaces it
+   with a BPA-only role. (Superuser also works if IAM Administrator is not
+   listed.)
+
+8. Wait about 2 minutes for the role to take effect.
+
+
+-----------------------------------------------------------------------
+PART 2 - RUN THE SETUP SCRIPT  (about 2 minutes)
+-----------------------------------------------------------------------
+
+1. Start the setup script:
+       Windows:  double-click  Setup-BPA-Account.cmd
+       macOS:    double-click  Setup-BPA-Account.command
+                 (if macOS blocks it: right-click > Open > Open)
+
+2. Enter the Client ID and Client Secret from Part 1.
+   The TSG ID is filled in automatically from the Client ID.
+
+3. Choose:
+       Convert this account into a BPA-only account  (recommended)
+
+4. Click  Run Setup  (macOS: follow the prompts).
+
+The script then:
+   a. Creates a custom role named  bpa_report_runner  with only two
+      permissions: upload a configuration for assessment, and read the
+      results.
+   b. Assigns that role to your service account.
+   c. Waits until it works, and tests it.
+   d. Asks before removing the temporary IAM Administrator role.
+      Answer Yes / Remove.
+
+Nothing is removed until the BPA role has been verified, so if anything goes
+wrong part-way, simply run setup again.
+
+When it finishes, the service account can only run BPA assessments.
+
+
+-----------------------------------------------------------------------
+PART 3 - RUN THE BPA REPORT TOOL
+-----------------------------------------------------------------------
+
+   Windows:  double-click  Run-BPA-Report.cmd
+   macOS:    double-click  Run-BPA-Report.command
+
+Use the SAME Client ID and Client Secret. The Client ID (and TSG ID) are
+remembered from setup; you only type the secret each time.
+
+
+-----------------------------------------------------------------------
+OTHER OPTIONS
+-----------------------------------------------------------------------
+
+I already have an admin service account and want to keep it as-is:
+   In Part 2 choose "Create a separate BPA-only account" and enter a contact
+   email. The script creates a new account named bpa-report-tool, gives it the
+   BPA-only role, and shows its new Client ID and Client Secret (with an option
+   to save them to a file on your Desktop). Use those in the BPA Report Tool.
+   Your admin account is not changed.
+
+I don't want to run a setup script:
+   In Part 1, step 7, choose the built-in role  Network Administrator  instead
+   of IAM Administrator, and skip Part 2. This works, but gives the account
+   much broader access (it can read and change network security policy).
+   The setup script is the least-privilege option.
+
+
+-----------------------------------------------------------------------
+CHECKING, CHANGING OR REMOVING ACCESS LATER
+-----------------------------------------------------------------------
+
+- To see the account's role: Settings > Identity & Access, click the
+  service account. It should list only  bpa_report_runner.
+- To stop all BPA access: delete the service account there.
+- Lost the Client Secret? Open the service account and reset / regenerate
+  the secret, then use the new one in the BPA Report Tool.
+
+
+-----------------------------------------------------------------------
+TROUBLESHOOTING
+-----------------------------------------------------------------------
+
+"Sign-in failed"
+   The Client ID or Client Secret is wrong, or the account was created in a
+   different tenant. Copy them again from the CSV file.
+
+"This service account is not allowed to manage roles (HTTP 403)"
+   The account does not have IAM Administrator (or Superuser) yet, or it was
+   assigned less than 2 minutes ago. Check Part 1, step 7, wait, and retry.
+
+"A role with this name already exists elsewhere in your tenant hierarchy"
+   Role names must be unique across parent and child tenants. Run setup in the
+   tenant that already has the bpa_report_runner role, or delete that role.
+
+"The role was assigned but has not taken effect after 5 minutes"
+   Wait a few minutes and run setup again. Nothing was removed.
+
+Setup finished, but the BPA Report Tool says "HTTP 403"
+   Role changes can take a couple of minutes. Wait and try again.
